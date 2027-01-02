@@ -1,0 +1,39 @@
+name: Deploy F-Droid to GitHub Pages
+
+on:
+  push:
+    branches: [fdroid-site]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: fdroid-pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Reassemble signed APKs
+        working-directory: site
+        shell: bash
+        run: |
+          while IFS= read -r -d '' parts; do
+            apk="${parts%.parts}"
+            cat "$parts"/part-* >"$apk"
+            sha256sum --check "$parts/sha256"
+            rm -r -- "$parts"
+          done < <(find fdroid -type d -name '*.apk.parts' -print0)
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
